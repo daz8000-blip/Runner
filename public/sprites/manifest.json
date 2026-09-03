@@ -1,0 +1,193 @@
+{
+  "canvas": {
+    "height": 64,
+    "width": 32
+  },
+  "parts": {
+    "body": {
+      "chibi_cute": "body/chibi_cute.png",
+      "chibi_oval": "body/chibi_oval.png",
+      "chibi_round": "body/chibi_round.png"
+    },
+    "bottom": {
+      "retro_shorties": "bottom/retro_shorties.png",
+      "spats_2in1": "bottom/spats_2in1.png",
+      "split_shorts": "bottom/split_shorts.png",
+      "tights": "bottom/tights.png",
+      "track_shorts": "bottom/track_shorts.png"
+    },
+    "eyes": {
+      "cool_shades": "eyes/cool_shades.png",
+      "determined": "eyes/determined.png",
+      "focused": "eyes/focused.png",
+      "happy": "eyes/happy.png",
+      "sparkle": "eyes/sparkle.png",
+      "wink": "eyes/wink.png",
+      "zen": "eyes/zen.png"
+    },
+    "eyewear": {
+      "glasses": "eyewear/glasses.png",
+      "retro_aviators": "eyewear/retro_aviators.png",
+      "sunglasses": "eyewear/sunglasses.png",
+      "visor": "eyewear/visor.png"
+    },
+    "facial_hair": {
+      "beard": "facial_hair/beard.png",
+      "mustache": "facial_hair/mustache.png",
+      "short_beard": "facial_hair/short_beard.png",
+      "stubble": "facial_hair/stubble.png"
+    },
+    "hair_back": {
+      "curly_bun": "hair_back/curly_bun.png",
+      "flowing": "hair_back/flowing.png",
+      "ponytail": "hair_back/ponytail.png"
+    },
+    "hair_front": {
+      "afro": "hair_front/afro.png",
+      "bob": "hair_front/bob.png",
+      "crew_cut": "hair_front/crew_cut.png",
+      "crop": "hair_front/crop.png",
+      "curly_bun": "hair_front/curly_bun.png",
+      "fade": "hair_front/fade.png",
+      "flowing": "hair_front/flowing.png",
+      "headband_curls": "hair_front/headband_curls.png",
+      "ponytail": "hair_front/ponytail.png",
+      "spiky": "hair_front/spiky.png"
+    },
+    "headgear": {
+      "backward_cap": "headgear/backward_cap.png",
+      "beanie": "headgear/beanie.png",
+      "cap": "headgear/cap.png",
+      "halo_crown": "headgear/halo_crown.png",
+      "headband": "headgear/headband.png",
+      "headphones": "headgear/headphones.png",
+      "visor": "headgear/visor.png"
+    },
+    "outerwear": {
+      "hydration_vest": "outerwear/hydration_vest.png",
+      "windbreaker": "outerwear/windbreaker.png"
+    },
+    "shoes": {
+      "carbon_racer": "shoes/carbon_racer.png",
+      "cyber_kicks": "shoes/cyber_kicks.png",
+      "daily_trainer": "shoes/daily_trainer.png",
+      "gold_spikes": "shoes/gold_spikes.png",
+      "trail_shoes": "shoes/trail_shoes.png"
+    },
+    "top": {
+      "crop_top": "top/crop_top.png",
+      "finisher_jersey": "top/finisher_jersey.png",
+      "hoodie": "top/hoodie.png",
+      "retro_tank": "top/retro_tank.png",
+      "singlet": "top/singlet.png",
+      "tech_tee": "top/tech_tee.png",
+      "windbreaker": "top/windbreaker.png"
+    },
+    "watch": {
+      "on": "watch/on.png"
+    }
+  },
+  "placeholders": true,
+  "rampKey": {
+    "accent": [
+      "#063b3b",
+      "#0d7373",
+      "#19b3b3",
+      "#5fe6e6"
+    ],
+    "ink": "#000000",
+    "primary": [
+      "#40173f",
+      "#7a2c78",
+      "#b44fb0",
+      "#ef9bec"
+    ]
+  },
+  "slots": [
+    {
+      "accent": "accessory",
+      "configKey": "hairStyle",
+      "id": "hair_back",
+      "palette": "hair",
+      "z": 0
+    },
+    {
+      "configKey": "faceShape",
+      "fallback": "chibi_round",
+      "id": "body",
+      "palette": "skin",
+      "z": 10
+    },
+    {
+      "accent": "topAccent",
+      "configKey": "bottomType",
+      "id": "bottom",
+      "palette": "bottom",
+      "z": 20
+    },
+    {
+      "accent": "shoeAccent",
+      "configKey": "shoeType",
+      "id": "shoes",
+      "palette": "shoe",
+      "z": 25
+    },
+    {
+      "accent": "topAccent",
+      "configKey": "topType",
+      "id": "top",
+      "palette": "top",
+      "z": 30
+    },
+    {
+      "accent": "topAccent",
+      "configKey": "outerwear",
+      "id": "outerwear",
+      "palette": "outerwear",
+      "z": 40
+    },
+    {
+      "accent": "watch",
+      "configKey": "hasGpsWatch",
+      "id": "watch",
+      "palette": "skin",
+      "z": 45
+    },
+    {
+      "accent": "eye",
+      "configKey": "eyeStyle",
+      "id": "eyes",
+      "palette": "skin",
+      "z": 50
+    },
+    {
+      "accent": "facialHair",
+      "configKey": "facialHair",
+      "id": "facial_hair",
+      "palette": "facialHair",
+      "z": 55
+    },
+    {
+      "accent": "eyewear",
+      "configKey": "eyewear",
+      "id": "eyewear",
+      "palette": "eyewear",
+      "z": 60
+    },
+    {
+      "accent": "accessory",
+      "configKey": "hairStyle",
+      "id": "hair_front",
+      "palette": "hair",
+      "z": 70
+    },
+    {
+      "accent": "accessory",
+      "configKey": "accessoryType",
+      "id": "headgear",
+      "palette": "accessory",
+      "z": 80
+    }
+  ],
+  "version": 1
+}

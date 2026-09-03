@@ -71,10 +71,12 @@ claude mcp add pixellab https://api.pixellab.ai/mcp -t http \
   -H "Authorization: Bearer $PIXELLAB_SECRET"
 ```
 
-Generated sprites belong in `public/` (or `assets/`) and are referenced from the
-components like any other static asset. Note that the in-app medal conversion
-pipeline is procedural (`src/utils/pixelEngine.ts`) and does not call PixelLab at
-runtime — the MCP server is a build-time authoring tool.
+PixelLab is a **build-time authoring tool** here, not a runtime dependency:
+generate parts once, commit them, composite them in the browser. See
+[docs/sprite-pipeline.md](docs/sprite-pipeline.md) for the canvas, the colour
+ramp key and the alignment workflow that keeps generated parts registered to
+each other. The in-app medal conversion is separately procedural
+(`src/utils/pixelEngine.ts`) and never calls PixelLab.
 
 ## Project layout
 
@@ -92,15 +94,33 @@ src/components/
 src/data/
   avatarOptions.ts         Catalogue of every avatar variant, palette and preset
   initialData.ts           Seed medals, activities, themes, milestones
-src/utils/                 Pixel medal engine, GPX/TCX parsing, 8-bit audio
+src/utils/
+  spriteCompositor.ts      Paper-doll compositor + palette swapping
+  palette.ts               Colour ramps shared by both renderers
+  pixelEngine.ts           Procedural medal sprites
+  fileParser.ts, audio.ts  GPX/TCX import, 8-bit sound
+public/sprites/            Avatar part library + manifest.json
+scripts/                   Asset generation tooling
+docs/sprite-pipeline.md    How the sprite library is authored and swapped in
 ```
+
+### The two avatar renderers
+
+`ChibiAvatar` can draw from either the hand-written SVG in the component
+(`renderer="vector"`, the default) or the composited part library
+(`renderer="sprite"`). The avatar editor has a switch to compare them. The
+sprite path currently uses placeholder art; replacing it is a per-file job that
+needs no code changes, and switching the whole app over is one constant in
+`ChibiAvatar.tsx`. Full details in [docs/sprite-pipeline.md](docs/sprite-pipeline.md).
 
 ### Adding an avatar option
 
 1. Add the variant to the relevant union in `src/types.ts`.
 2. Add a catalogue entry (label, description, optional `unlockKm`) in
    `src/data/avatarOptions.ts`.
-3. Draw it in `src/components/ChibiAvatar.tsx` on the 32×44 pixel grid.
+3. Draw it for both renderers: on the 32×44 grid in
+   `src/components/ChibiAvatar.tsx`, and as a 32×64 part registered in
+   `public/sprites/manifest.json`.
 
 The creator UI, the randomiser and the unlock gating all read the catalogue, so
 no changes are needed in `AvatarCreator.tsx`.

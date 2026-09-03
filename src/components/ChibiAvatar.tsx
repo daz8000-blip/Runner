@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChibiAvatarConfig, RaceMedal } from '../types';
+import { adjustBrightness } from '../utils/palette';
+import { renderAvatarSprite, spriteCacheKey } from '../utils/spriteCompositor';
 
 interface ChibiAvatarProps {
   config: ChibiAvatarConfig;
@@ -8,23 +10,22 @@ interface ChibiAvatarProps {
   activeMedal?: RaceMedal | null;
   className?: string;
   showFloorShadow?: boolean;
+  renderer?: AvatarRenderer;
 }
 
 const INK = '#18181b';
 
-// Pixel Color Utilities: generate highlight and shadow tones for authentic 16-bit pixel shading
-function adjustBrightness(hex: string, percent: number): string {
-  if (!hex || hex.length < 6) return hex;
-  const clean = hex.replace('#', '');
-  const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
-  let r = (num >> 16) + Math.round(255 * (percent / 100));
-  let g = ((num >> 8) & 0x00ff) + Math.round(255 * (percent / 100));
-  let b = (num & 0x0000ff) + Math.round(255 * (percent / 100));
-  r = Math.min(255, Math.max(0, r));
-  g = Math.min(255, Math.max(0, g));
-  b = Math.min(255, Math.max(0, b));
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
-}
+/**
+ * Which renderer draws the avatar.
+ *  - `vector`: the SVG in this file. Always available, no assets needed.
+ *  - `sprite`: composited from the part library in public/sprites.
+ *  - `auto`:   sprite when the asset set can draw this config, vector otherwise.
+ *
+ * Flip DEFAULT_RENDERER to 'auto' once the placeholder art has been replaced
+ * (see docs/sprite-pipeline.md) and the whole app switches over.
+ */
+export type AvatarRenderer = 'auto' | 'vector' | 'sprite';
+export const DEFAULT_RENDERER: AvatarRenderer = 'vector';
 
 export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
   config,
@@ -33,7 +34,36 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
   activeMedal,
   className = '',
   showFloorShadow = true,
+  renderer = DEFAULT_RENDERER,
 }) => {
+  const [spriteUrl, setSpriteUrl] = useState<string | null>(null);
+  const spriteKey = spriteCacheKey(config, activeMedal);
+
+  useEffect(() => {
+    if (renderer === 'vector') {
+      setSpriteUrl(null);
+      return;
+    }
+    let cancelled = false;
+    renderAvatarSprite(config, activeMedal).then((url) => {
+      if (!cancelled) setSpriteUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // spriteKey covers every field the composite depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spriteKey, renderer]);
+
+  const animationClass =
+    animationState === 'idle'
+      ? 'animate-pixel-idle'
+      : animationState === 'running'
+      ? 'animate-pixel-run'
+      : animationState === 'stretching'
+      ? 'animate-pixel-stretch'
+      : 'animate-pixel-celebrate';
+
   // Shaded color palettes derived from config
   const skin = useMemo(() => {
     const base = config.skinTone || '#fcd34d';
@@ -202,6 +232,21 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
     tights: { y: 28, h: 4, legFill: 5 },
   }[bottomType];
 
+  if (spriteUrl) {
+    return (
+      <div
+        className={`relative inline-flex items-center justify-center select-none ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <img
+          src={spriteUrl}
+          alt="Pixel art chibi runner avatar"
+          className={`pixelated h-full w-full object-contain drop-shadow-md ${animationClass}`}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className={`relative inline-flex items-center justify-center select-none ${className}`}
@@ -211,52 +256,9 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
         viewBox="0 0 32 44"
         role="img"
         aria-label="Pixel art chibi runner avatar"
-        className={`w-full h-full pixelated drop-shadow-md overflow-visible ${
-          animationState === 'idle'
-            ? 'animate-pixel-idle'
-            : animationState === 'running'
-            ? 'animate-pixel-run'
-            : animationState === 'stretching'
-            ? 'animate-pixel-stretch'
-            : 'animate-pixel-celebrate'
-        }`}
+        className={`w-full h-full pixelated drop-shadow-md overflow-visible ${animationClass}`}
         shapeRendering="crispEdges"
       >
-        <style>{`
-          @keyframes pixelIdle {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-1px); }
-          }
-          @keyframes pixelRun {
-            0% { transform: translateY(0px) rotate(-0.5deg); }
-            25% { transform: translateY(-1.5px) rotate(1deg); }
-            50% { transform: translateY(0px) rotate(-0.5deg); }
-            75% { transform: translateY(-1.5px) rotate(-1deg); }
-            100% { transform: translateY(0px) rotate(-0.5deg); }
-          }
-          @keyframes pixelStretch {
-            0%, 100% { transform: translateY(0px) scaleX(1); }
-            50% { transform: translateY(1px) scaleX(0.97) rotate(2deg); }
-          }
-          @keyframes pixelCelebrate {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-3px) scale(1.04); }
-          }
-          @keyframes pixelSparkle {
-            0%, 100% { opacity: 0.2; transform: scale(0.8); }
-            50% { opacity: 1; transform: scale(1.3); }
-          }
-          .animate-pixel-idle { animation: pixelIdle 2.2s ease-in-out infinite; }
-          .animate-pixel-run { animation: pixelRun 0.42s steps(2, jump-none) infinite; }
-          .animate-pixel-stretch { animation: pixelStretch 3s ease-in-out infinite; }
-          .animate-pixel-celebrate { animation: pixelCelebrate 0.75s ease-in-out infinite; }
-          @media (prefers-reduced-motion: reduce) {
-            .animate-pixel-idle,
-            .animate-pixel-run,
-            .animate-pixel-stretch,
-            .animate-pixel-celebrate { animation: none; }
-          }
-        `}</style>
 
         {/* LAYER 0: Floor Shadow */}
         {showFloorShadow && (

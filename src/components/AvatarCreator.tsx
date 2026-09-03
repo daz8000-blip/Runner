@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ChibiAvatarConfig, RaceMedal, MilestoneReward } from '../types';
-import { ChibiAvatar } from './ChibiAvatar';
+import { AvatarRenderer, ChibiAvatar, DEFAULT_RENDERER } from './ChibiAvatar';
 import { Button, OptionTile, Panel, PanelHeader, ProgressBar, SectionLabel, SwatchButton, Toggle } from './ui';
 import { sound } from '../utils/audio';
 import {
@@ -113,6 +113,7 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
   const [copied, setCopied] = useState(false);
   const [importCode, setImportCode] = useState('');
   const [importError, setImportError] = useState('');
+  const [renderer, setRenderer] = useState<AvatarRenderer>(DEFAULT_RENDERER);
 
   // Undo / redo. Only edits made in this component are tracked; a config that
   // arrives from elsewhere simply becomes the new present.
@@ -403,7 +404,14 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
               {activeMedal && (
                 <div className="pointer-events-none absolute h-32 w-32 animate-pulse rounded-full bg-amber-500/15 blur-xl" />
               )}
-              <ChibiAvatar config={avatar} size={220} animationState={previewAnim} activeMedal={activeMedal} className="z-10" />
+              <ChibiAvatar
+                config={avatar}
+                size={220}
+                animationState={previewAnim}
+                activeMedal={activeMedal}
+                renderer={renderer}
+                className="z-10"
+              />
 
               {activeMedal && (
                 <div className="absolute inset-x-2.5 bottom-2.5 z-20 flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-neutral-900/90 px-2.5 py-1 backdrop-blur">
@@ -445,6 +453,34 @@ export const AvatarCreator: React.FC<AvatarCreatorProps> = ({
                     {anim.label}
                   </button>
                 ))}
+              </div>
+
+              {/* Renderer switch — lets the art set be compared against the
+                  vector fallback while the sprite library is being drawn. */}
+              <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-3">
+                <SectionLabel hint="Sprite mode composites the part library in public/sprites">
+                  Renderer
+                </SectionLabel>
+                <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-neutral-800 bg-neutral-900 p-1">
+                  {([
+                    { id: 'vector', label: 'Vector' },
+                    { id: 'auto', label: 'Sprite' },
+                  ] as { id: AvatarRenderer; label: string }[]).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      aria-pressed={renderer === mode.id}
+                      onClick={() => setRenderer(mode.id)}
+                      className={`cursor-pointer rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                        renderer === mode.id
+                          ? 'bg-amber-500 font-bold text-neutral-950'
+                          : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Randomiser with per-category pins */}
