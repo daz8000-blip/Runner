@@ -1,0 +1,6 @@
+{
+  "name": "Runner Mate",
+  "description": "Your running journey, gamified. Chibi avatar creator, real race medal to pixel art converter, virtual trophy room, and activity logger.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
