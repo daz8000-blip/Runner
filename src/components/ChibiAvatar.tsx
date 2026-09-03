@@ -10,6 +10,8 @@ interface ChibiAvatarProps {
   showFloorShadow?: boolean;
 }
 
+const INK = '#18181b';
+
 // Pixel Color Utilities: generate highlight and shadow tones for authentic 16-bit pixel shading
 function adjustBrightness(hex: string, percent: number): string {
   if (!hex || hex.length < 6) return hex;
@@ -89,6 +91,7 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
       base,
       light: adjustBrightness(base, 15),
       shadow: adjustBrightness(base, -26),
+      liner: adjustBrightness(base, -55),
     };
   }, [config.bottomColor]);
 
@@ -110,6 +113,15 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
       shadow: adjustBrightness(base, -25),
     };
   }, [config.facialHairColor, config.hairColor]);
+
+  const lens = useMemo(() => {
+    const base = config.eyewearColor || '#0f172a';
+    return {
+      base,
+      light: adjustBrightness(base, 30),
+      shadow: adjustBrightness(base, -30),
+    };
+  }, [config.eyewearColor]);
 
   // Metal colors for medal pendant
   const medalColor = useMemo(() => {
@@ -137,17 +149,58 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
     return ['#3b82f6', '#ef4444'];
   }, [activeMedal]);
 
-  // Determine what accessories / facial items are active
-  const hasGlasses = config.eyewear === 'glasses' || (!config.eyewear && true);
-  const hasSunglasses = config.eyewear === 'sunglasses' || config.accessoryType === 'sunglasses';
-  const hasCap = config.accessoryType === 'cap' || (!config.accessoryType && true);
-  const hasVisor = config.accessoryType === 'visor';
-  const hasHeadband = config.accessoryType === 'headband';
-  const hasCrown = config.accessoryType === 'halo_crown';
-  const hasHydrationVest = config.outerwear === 'hydration_vest' || (!config.outerwear && true);
-  const hasBeard = config.facialHair === 'beard' || config.facialHair === 'short_beard' || (!config.facialHair && true);
-  const hasMustache = config.facialHair === 'mustache';
-  const hasStubble = config.facialHair === 'stubble';
+  // --- Resolve variants -----------------------------------------------------
+  // Every lookup falls back to an explicit default rather than treating an
+  // absent field as "on", so a partial config renders the plain runner.
+  const hairStyle = config.hairStyle || 'crop';
+  const eyeStyle = config.eyeStyle || 'determined';
+  const facialHair = config.facialHair || 'none';
+  const eyewear = config.eyewear || 'none';
+  const outerwear = config.outerwear || 'none';
+  const topType = config.topType || 'tech_tee';
+  const bottomType = config.bottomType || 'split_shorts';
+  const shoeType = config.shoeType || 'daily_trainer';
+  const accessory = config.accessoryType || 'none';
+
+  const hasHydrationVest = outerwear === 'hydration_vest';
+  const hasShellJacket = outerwear === 'windbreaker';
+
+  // Headgear that hides the top of the hair
+  const coversHair = accessory === 'cap' || accessory === 'backward_cap' || accessory === 'beanie';
+  // Shades can come from either the eyewear slot or the legacy "sunglasses" accessory
+  const shadesFromAccessory = accessory === 'sunglasses';
+  const eyesHidden =
+    eyeStyle === 'cool_shades' ||
+    eyewear === 'sunglasses' ||
+    eyewear === 'visor' ||
+    eyewear === 'retro_aviators' ||
+    shadesFromAccessory;
+  // The "shaded" expression is only readable if something is actually covering
+  // the eyes, so it falls back to drawing shades when no eyewear is selected.
+  const drawShades =
+    eyewear === 'sunglasses' ||
+    shadesFromAccessory ||
+    (eyeStyle === 'cool_shades' && eyewear !== 'retro_aviators' && eyewear !== 'visor');
+
+  const hasBeard = facialHair === 'beard' || facialHair === 'short_beard';
+  const hasMustache = facialHair === 'mustache' || facialHair === 'beard';
+  const hasStubble = facialHair === 'stubble';
+
+  // Sleeveless tops leave the shoulder block bare skin
+  const sleeveless = topType === 'singlet' || topType === 'retro_tank' || topType === 'crop_top';
+  const sleeveColor = sleeveless ? skin.base : shirt.base;
+  // Crop tops start lower down the torso
+  const torsoTop = topType === 'crop_top' ? 22 : 20;
+  const torsoHeight = 28 - torsoTop;
+
+  // Bottoms geometry: the main block plus how far fabric runs down the legs
+  const bottomGeom = {
+    split_shorts: { y: 28, h: 4, legFill: 0 },
+    track_shorts: { y: 28, h: 5, legFill: 0 },
+    retro_shorties: { y: 28, h: 3, legFill: 0 },
+    spats_2in1: { y: 28, h: 4, legFill: 2 },
+    tights: { y: 28, h: 4, legFill: 5 },
+  }[bottomType];
 
   return (
     <div
@@ -156,6 +209,8 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
     >
       <svg
         viewBox="0 0 32 44"
+        role="img"
+        aria-label="Pixel art chibi runner avatar"
         className={`w-full h-full pixelated drop-shadow-md overflow-visible ${
           animationState === 'idle'
             ? 'animate-pixel-idle'
@@ -195,6 +250,12 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
           .animate-pixel-run { animation: pixelRun 0.42s steps(2, jump-none) infinite; }
           .animate-pixel-stretch { animation: pixelStretch 3s ease-in-out infinite; }
           .animate-pixel-celebrate { animation: pixelCelebrate 0.75s ease-in-out infinite; }
+          @media (prefers-reduced-motion: reduce) {
+            .animate-pixel-idle,
+            .animate-pixel-run,
+            .animate-pixel-stretch,
+            .animate-pixel-celebrate { animation: none; }
+          }
         `}</style>
 
         {/* LAYER 0: Floor Shadow */}
@@ -210,112 +271,256 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
         <g id="pixel-legs">
           {/* Left Leg */}
           <rect x="11" y="32" width="4" height="5" fill={skin.base} />
-          <rect x="10" y="32" width="1" height="5" fill="#18181b" />
-          <rect x="15" y="32" width="1" height="5" fill="#18181b" />
+          <rect x="10" y="32" width="1" height="5" fill={INK} />
+          <rect x="15" y="32" width="1" height="5" fill={INK} />
           <rect x="11" y="34" width="2" height="1" fill={skin.shadow} /> {/* Knee shadow */}
 
           {/* Right Leg */}
           <rect x="17" y="32" width="4" height="5" fill={skin.base} />
-          <rect x="16" y="32" width="1" height="5" fill="#18181b" />
-          <rect x="21" y="32" width="1" height="5" fill="#18181b" />
+          <rect x="16" y="32" width="1" height="5" fill={INK} />
+          <rect x="21" y="32" width="1" height="5" fill={INK} />
           <rect x="17" y="34" width="2" height="1" fill={skin.shadow} />
 
-          {/* Left Shoe (Trail / Racer) */}
-          <g id="left-shoe">
-            <rect x="9" y="37" width="6" height="3" fill={shoes.base} />
-            <rect x="8" y="38" width="1" height="2" fill={shoes.base} /> {/* Toe cap */}
-            <rect x="9" y="37" width="2" height="1" fill={shoes.light} /> {/* Upper highlight */}
-            <rect x="9" y="39" width="6" height="1" fill={shoes.midsole} /> {/* Midsole */}
-            <rect x="8" y="40" width="7" height="1" fill={shoes.outsole} /> {/* Lugged tread */}
-            {/* Outline */}
-            <rect x="8" y="37" width="1" height="1" fill="#18181b" />
-            <rect x="7" y="38" width="1" height="3" fill="#18181b" />
-            <rect x="8" y="41" width="7" height="1" fill="#18181b" />
-            <rect x="15" y="37" width="1" height="4" fill="#18181b" />
-          </g>
-
-          {/* Right Shoe */}
-          <g id="right-shoe">
-            <rect x="17" y="37" width="6" height="3" fill={shoes.base} />
-            <rect x="23" y="38" width="1" height="2" fill={shoes.base} /> {/* Toe cap */}
-            <rect x="17" y="37" width="2" height="1" fill={shoes.light} />
-            <rect x="17" y="39" width="6" height="1" fill={shoes.midsole} />
-            <rect x="17" y="40" width="7" height="1" fill={shoes.outsole} />
-            {/* Outline */}
-            <rect x="23" y="37" width="1" height="1" fill="#18181b" />
-            <rect x="24" y="38" width="1" height="3" fill="#18181b" />
-            <rect x="17" y="41" width="7" height="1" fill="#18181b" />
-            <rect x="16" y="37" width="1" height="4" fill="#18181b" />
-          </g>
-        </g>
-
-        {/* LAYER 2: Running Shorts */}
-        <g id="pixel-shorts">
-          {/* Main shorts block */}
-          <rect x="10" y="28" width="12" height="4" fill={shorts.base} />
-          {/* Waistband */}
-          <rect x="10" y="27" width="12" height="1" fill={shorts.shadow} />
-          {/* Side splits / hem */}
-          <rect x="15" y="30" width="2" height="2" fill="#18181b" /> {/* Crotch divider */}
-          {/* Outline */}
-          <rect x="9" y="27" width="1" height="5" fill="#18181b" />
-          <rect x="22" y="27" width="1" height="5" fill="#18181b" />
-          <rect x="10" y="32" width="5" height="1" fill="#18181b" />
-          <rect x="17" y="32" width="5" height="1" fill="#18181b" />
-        </g>
-
-        {/* LAYER 3: Torso, Shirt & Outerwear Vest */}
-        <g id="pixel-torso">
-          {/* Base Shirt (Purple tech tee / singlet) */}
-          <rect x="10" y="20" width="12" height="8" fill={shirt.base} />
-          <rect x="11" y="21" width="10" height="1" fill={shirt.light} />
-
-          {/* Outerwear: Running Hydration Vest (Matches screenshot with pockets & flasks!) */}
-          {hasHydrationVest && (
-            <g id="pixel-hydration-vest">
-              {/* Left Vest Strap & Pouch */}
-              <rect x="9" y="20" width="4" height="7" fill={vest.base} />
-              <rect x="9" y="20" width="1" height="7" fill={vest.shadow} />
-              <rect x="10" y="21" width="2" height="1" fill={vest.light} />
-              {/* Left flask pocket brown pull tab */}
-              <rect x="10" y="23" width="2" height="1" fill={vest.pullTab} />
-              <rect x="10" y="24" width="2" height="2" fill={vest.shadow} />
-
-              {/* Right Vest Strap & Pouch */}
-              <rect x="19" y="20" width="4" height="7" fill={vest.base} />
-              <rect x="22" y="20" width="1" height="7" fill={vest.shadow} />
-              <rect x="19" y="21" width="2" height="1" fill={vest.light} />
-              {/* Right flask pocket brown pull tab */}
-              <rect x="20" y="23" width="2" height="1" fill={vest.pullTab} />
-              <rect x="20" y="24" width="2" height="2" fill={vest.shadow} />
-
-              {/* Center Buckle / Chest Clips */}
-              <rect x="13" y="22" width="6" height="1" fill="#18181b" />
-              <rect x="15" y="22" width="2" height="1" fill="#cbd5e1" /> {/* Clip buckle */}
+          {/* Tights / 2-in-1 liner running down the legs */}
+          {bottomGeom.legFill > 0 && (
+            <g id="pixel-leg-fabric">
+              <rect
+                x="11"
+                y="32"
+                width="4"
+                height={bottomGeom.legFill}
+                fill={bottomType === 'tights' ? shorts.base : shorts.liner}
+              />
+              <rect
+                x="17"
+                y="32"
+                width="4"
+                height={bottomGeom.legFill}
+                fill={bottomType === 'tights' ? shorts.base : shorts.liner}
+              />
+              {bottomType === 'tights' && (
+                <>
+                  <rect x="11" y="32" width="1" height={bottomGeom.legFill} fill={shorts.light} />
+                  <rect x="17" y="32" width="1" height={bottomGeom.legFill} fill={shorts.light} />
+                </>
+              )}
             </g>
           )}
 
-          {/* Finisher Race Bib Pinned to Chest (if enabled) */}
+          {[
+            { id: 'left-shoe', x: 9, toeX: 8, isLeft: true },
+            { id: 'right-shoe', x: 17, toeX: 23, isLeft: false },
+          ].map((foot) => (
+            <g id={foot.id} key={foot.id}>
+              <rect x={foot.x} y="37" width="6" height="3" fill={shoes.base} />
+              <rect x={foot.toeX} y="38" width="1" height="2" fill={shoes.base} /> {/* Toe cap */}
+              <rect x={foot.x} y="37" width="2" height="1" fill={shoes.light} /> {/* Upper highlight */}
+
+              {/* Midsole stack — what separates the shoe categories at a glance */}
+              {shoeType === 'carbon_racer' ? (
+                <>
+                  <rect x={foot.x} y="39" width="6" height="1" fill={shoes.midsole} />
+                  <rect x={foot.toeX} y="40" width="7" height="1" fill={shoes.midsole} />
+                  <rect x={foot.x} y="40" width="6" height="1" fill={shoes.outsole} /> {/* Carbon plate */}
+                </>
+              ) : shoeType === 'trail_shoes' ? (
+                <>
+                  <rect x={foot.x} y="39" width="6" height="1" fill={shoes.shadow} />
+                  <rect x={foot.toeX} y="40" width="7" height="1" fill={shoes.outsole} />
+                  {/* Lug teeth */}
+                  <rect x={foot.toeX + 1} y="41" width="1" height="1" fill={shoes.outsole} />
+                  <rect x={foot.toeX + 3} y="41" width="1" height="1" fill={shoes.outsole} />
+                  <rect x={foot.toeX + 5} y="41" width="1" height="1" fill={shoes.outsole} />
+                </>
+              ) : shoeType === 'cyber_kicks' ? (
+                <>
+                  <rect x={foot.x} y="39" width="6" height="1" fill="#38bdf8" />
+                  <rect x={foot.toeX} y="40" width="7" height="1" fill={shoes.outsole} />
+                  <rect x={foot.x + 1} y="38" width="1" height="1" fill="#38bdf8" /> {/* Glow pip */}
+                </>
+              ) : shoeType === 'gold_spikes' ? (
+                <>
+                  <rect x={foot.x} y="39" width="6" height="1" fill="#fde68a" />
+                  <rect x={foot.toeX} y="40" width="7" height="1" fill="#a16207" />
+                  {/* Spike pins under the forefoot */}
+                  <rect x={foot.toeX + 1} y="41" width="1" height="1" fill="#f8fafc" />
+                  <rect x={foot.toeX + 3} y="41" width="1" height="1" fill="#f8fafc" />
+                </>
+              ) : (
+                /* Daily trainer: thick white foam */
+                <>
+                  <rect x={foot.x} y="39" width="6" height="1" fill={shoes.midsole} />
+                  <rect x={foot.toeX} y="40" width="7" height="1" fill={shoes.midsole} />
+                  <rect x={foot.toeX} y="40" width="7" height="1" fill={shoes.outsole} opacity="0.35" />
+                </>
+              )}
+
+              {/* Outline */}
+              {foot.isLeft ? (
+                <>
+                  <rect x="8" y="37" width="1" height="1" fill={INK} />
+                  <rect x="7" y="38" width="1" height="3" fill={INK} />
+                  <rect x="8" y="41" width="7" height="1" fill={INK} />
+                  <rect x="15" y="37" width="1" height="4" fill={INK} />
+                </>
+              ) : (
+                <>
+                  <rect x="23" y="37" width="1" height="1" fill={INK} />
+                  <rect x="24" y="38" width="1" height="3" fill={INK} />
+                  <rect x="17" y="41" width="7" height="1" fill={INK} />
+                  <rect x="16" y="37" width="1" height="4" fill={INK} />
+                </>
+              )}
+            </g>
+          ))}
+        </g>
+
+        {/* LAYER 2: Bottoms */}
+        <g id="pixel-shorts">
+          <rect x="10" y={bottomGeom.y} width="12" height={bottomGeom.h} fill={shorts.base} />
+          {/* Waistband */}
+          <rect x="10" y={bottomGeom.y - 1} width="12" height="1" fill={shorts.shadow} />
+          {/* Crotch divider */}
+          <rect x="15" y={bottomGeom.y + bottomGeom.h - 2} width="2" height="2" fill={INK} />
+
+          {bottomType === 'split_shorts' && (
+            /* Side splits cut up from the hem */
+            <>
+              <rect x="10" y={bottomGeom.y + 2} width="1" height="2" fill={shorts.shadow} />
+              <rect x="21" y={bottomGeom.y + 2} width="1" height="2" fill={shorts.shadow} />
+            </>
+          )}
+          {bottomType === 'retro_shorties' && (
+            /* Contrast piping along the hem */
+            <rect x="10" y={bottomGeom.y + bottomGeom.h - 1} width="12" height="1" fill={shirt.accent} />
+          )}
+          {bottomType === 'tights' && (
+            <rect x="11" y={bottomGeom.y + 1} width="1" height={bottomGeom.h - 1} fill={shorts.light} />
+          )}
+
+          {/* Outline */}
+          <rect x="9" y={bottomGeom.y - 1} width="1" height={bottomGeom.h + 1} fill={INK} />
+          <rect x="22" y={bottomGeom.y - 1} width="1" height={bottomGeom.h + 1} fill={INK} />
+          <rect x="10" y={bottomGeom.y + bottomGeom.h} width="5" height="1" fill={INK} />
+          <rect x="17" y={bottomGeom.y + bottomGeom.h} width="5" height="1" fill={INK} />
+        </g>
+
+        {/* LAYER 3: Torso, Shirt & Outerwear */}
+        <g id="pixel-torso">
+          {/* Bare midriff shows above a crop top */}
+          {topType === 'crop_top' && <rect x="10" y="20" width="12" height="2" fill={skin.base} />}
+
+          {/* Base top */}
+          <rect x="10" y={torsoTop} width="12" height={torsoHeight} fill={shirt.base} />
+          <rect x="11" y={torsoTop + 1} width="10" height="1" fill={shirt.light} />
+
+          {topType === 'singlet' && (
+            /* Cutaway armholes expose the shoulders */
+            <>
+              <rect x="10" y={torsoTop} width="2" height="3" fill={skin.base} />
+              <rect x="20" y={torsoTop} width="2" height="3" fill={skin.base} />
+              <rect x="12" y={torsoTop} width="1" height="3" fill={shirt.shadow} />
+              <rect x="19" y={torsoTop} width="1" height="3" fill={shirt.shadow} />
+            </>
+          )}
+
+          {topType === 'retro_tank' && (
+            /* Twin chest stripes */
+            <>
+              <rect x="10" y={torsoTop + 3} width="12" height="1" fill={shirt.accent} />
+              <rect x="10" y={torsoTop + 5} width="12" height="1" fill={shirt.accent} />
+              <rect x="10" y={torsoTop} width="2" height="2" fill={skin.base} />
+              <rect x="20" y={torsoTop} width="2" height="2" fill={skin.base} />
+            </>
+          )}
+
+          {topType === 'finisher_jersey' && (
+            /* Accent chest panel */
+            <>
+              <rect x="10" y={torsoTop + 2} width="12" height="3" fill={shirt.accent} />
+              <rect x="10" y={torsoTop + 2} width="12" height="1" fill={adjustBrightness(shirt.accent, 25)} />
+              <rect x="13" y={torsoTop + 3} width="6" height="1" fill={shirt.base} />
+            </>
+          )}
+
+          {topType === 'hoodie' && (
+            /* Hood bunched behind the neck plus a kangaroo pocket */
+            <>
+              <rect x="11" y="18" width="10" height="2" fill={shirt.shadow} />
+              <rect x="12" y="17" width="8" height="1" fill={shirt.shadow} />
+              <rect x="13" y="25" width="6" height="2" fill={shirt.shadow} />
+              <rect x="14" y="20" width="1" height="3" fill="#f8fafc" /> {/* Drawcords */}
+              <rect x="17" y="20" width="1" height="3" fill="#f8fafc" />
+            </>
+          )}
+
+          {topType === 'windbreaker' && (
+            /* Zip line and stand collar */
+            <>
+              <rect x="11" y={torsoTop} width="10" height="1" fill={shirt.accent} />
+              <rect x="15" y={torsoTop} width="1" height={torsoHeight} fill={shirt.accent} />
+              <rect x="16" y={torsoTop} width="1" height={torsoHeight} fill={shirt.shadow} />
+            </>
+          )}
+
+          {/* Outerwear: shell jacket worn open over the top */}
+          {hasShellJacket && (
+            <g id="pixel-shell-jacket">
+              <rect x="9" y="20" width="4" height="8" fill={vest.base} />
+              <rect x="19" y="20" width="4" height="8" fill={vest.base} />
+              <rect x="9" y="20" width="1" height="8" fill={vest.shadow} />
+              <rect x="22" y="20" width="1" height="8" fill={vest.shadow} />
+              <rect x="10" y="21" width="2" height="1" fill={vest.light} />
+              <rect x="19" y="21" width="2" height="1" fill={vest.light} />
+              {/* Stand collar */}
+              <rect x="12" y="19" width="8" height="1" fill={vest.light} />
+            </g>
+          )}
+
+          {/* Outerwear: hydration vest with chest flasks */}
+          {hasHydrationVest && (
+            <g id="pixel-hydration-vest">
+              {/* Left strap & pouch */}
+              <rect x="9" y="20" width="4" height="7" fill={vest.base} />
+              <rect x="9" y="20" width="1" height="7" fill={vest.shadow} />
+              <rect x="10" y="21" width="2" height="1" fill={vest.light} />
+              <rect x="10" y="23" width="2" height="1" fill={vest.pullTab} />
+              <rect x="10" y="24" width="2" height="2" fill={vest.shadow} />
+
+              {/* Right strap & pouch */}
+              <rect x="19" y="20" width="4" height="7" fill={vest.base} />
+              <rect x="22" y="20" width="1" height="7" fill={vest.shadow} />
+              <rect x="19" y="21" width="2" height="1" fill={vest.light} />
+              <rect x="20" y="23" width="2" height="1" fill={vest.pullTab} />
+              <rect x="20" y="24" width="2" height="2" fill={vest.shadow} />
+
+              {/* Chest clip */}
+              <rect x="13" y="22" width="6" height="1" fill={INK} />
+              <rect x="15" y="22" width="2" height="1" fill="#cbd5e1" />
+            </g>
+          )}
+
+          {/* Finisher race bib pinned to the chest */}
           {config.hasFinisherBib && (
             <g id="pixel-bib">
               <rect x="13" y="23" width="6" height="4" fill="#ffffff" />
               <rect x="13" y="23" width="6" height="1" fill="#ef4444" />
               <rect x="14" y="25" width="4" height="1" fill="#0f172a" />
-              <rect x="12" y="23" width="1" height="4" fill="#18181b" />
-              <rect x="19" y="23" width="1" height="4" fill="#18181b" />
+              <rect x="12" y="23" width="1" height="4" fill={INK} />
+              <rect x="19" y="23" width="1" height="4" fill={INK} />
             </g>
           )}
 
-          {/* Torso Outlines */}
-          <rect x="9" y="19" width="14" height="1" fill="#18181b" />
-          <rect x="8" y="20" width="1" height="8" fill="#18181b" />
-          <rect x="23" y="20" width="1" height="8" fill="#18181b" />
-          <rect x="9" y="28" width="14" height="1" fill="#18181b" />
+          {/* Torso outlines */}
+          <rect x="9" y="19" width="14" height="1" fill={INK} />
+          <rect x="8" y="20" width="1" height="8" fill={INK} />
+          <rect x="23" y="20" width="1" height="8" fill={INK} />
+          <rect x="9" y="28" width="14" height="1" fill={INK} />
         </g>
 
         {/* LAYER 4: Arms & Smartwatch */}
         <g id="pixel-arms">
-          {/* Left Arm (with GPS Smartwatch on left wrist!) */}
+          {/* Left arm, carrying the GPS watch */}
           <g
             id="left-arm"
             style={{
@@ -325,27 +530,26 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
             }}
           >
             {/* Shoulder sleeve */}
-            <rect x="7" y="20" width="2" height="2" fill={shirt.base} />
-            <rect x="6" y="20" width="1" height="2" fill="#18181b" />
+            <rect x="7" y="20" width="2" height="2" fill={sleeveColor} />
+            <rect x="6" y="20" width="1" height="2" fill={INK} />
             {/* Skin forearm */}
             <rect x="7" y="22" width="2" height="5" fill={skin.base} />
-            <rect x="6" y="22" width="1" height="6" fill="#18181b" />
-            <rect x="8" y="27" width="1" height="1" fill="#18181b" />
+            <rect x="6" y="22" width="1" height="6" fill={INK} />
+            <rect x="8" y="27" width="1" height="1" fill={INK} />
 
-            {/* GPS Smartwatch on Left Wrist (Matches screenshot!) */}
             {config.hasGpsWatch && (
               <g id="pixel-watch">
-                <rect x="6" y="25" width="3" height="2" fill="#18181b" />
+                <rect x="6" y="25" width="3" height="2" fill={INK} />
                 <rect x="7" y="25" width="1" height="1" fill={config.gpsWatchColor || '#22c55e'} />
               </g>
             )}
 
             {/* Hand */}
             <rect x="7" y="27" width="2" height="2" fill={skin.base} />
-            <rect x="7" y="29" width="2" height="1" fill="#18181b" />
+            <rect x="7" y="29" width="2" height="1" fill={INK} />
           </g>
 
-          {/* Right Arm */}
+          {/* Right arm */}
           <g
             id="right-arm"
             style={{
@@ -354,48 +558,42 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
               transition: 'transform 0.2s steps(2, jump-none)',
             }}
           >
-            <rect x="23" y="20" width="2" height="2" fill={shirt.base} />
-            <rect x="25" y="20" width="1" height="2" fill="#18181b" />
+            <rect x="23" y="20" width="2" height="2" fill={sleeveColor} />
+            <rect x="25" y="20" width="1" height="2" fill={INK} />
             <rect x="23" y="22" width="2" height="5" fill={skin.base} />
-            <rect x="25" y="22" width="1" height="6" fill="#18181b" />
-            <rect x="23" y="27" width="1" height="1" fill="#18181b" />
+            <rect x="25" y="22" width="1" height="6" fill={INK} />
+            <rect x="23" y="27" width="1" height="1" fill={INK} />
             {/* Hand */}
             <rect x="23" y="27" width="2" height="2" fill={skin.base} />
-            <rect x="23" y="29" width="2" height="1" fill="#18181b" />
+            <rect x="23" y="29" width="2" height="1" fill={INK} />
           </g>
         </g>
 
-        {/* LAYER 5: EQUIPPED RACE MEDAL & LANYARD RIBBON */}
+        {/* LAYER 5: Equipped race medal & lanyard */}
         {activeMedal && (
           <g id="pixel-medal">
-            {/* Ribbon Straps looping from neck down */}
-            {/* Left Strap */}
             <rect x="13" y="19" width="2" height="5" fill={ribbonColors[0] || '#3b82f6'} />
-            <rect x="12" y="19" width="1" height="5" fill="#18181b" />
-            {/* Right Strap */}
+            <rect x="12" y="19" width="1" height="5" fill={INK} />
             <rect x="17" y="19" width="2" height="5" fill={ribbonColors[1] || ribbonColors[0] || '#ef4444'} />
-            <rect x="19" y="19" width="1" height="5" fill="#18181b" />
+            <rect x="19" y="19" width="1" height="5" fill={INK} />
 
-            {/* Ribbon Cross / Ring Clasp */}
+            {/* Ribbon cross / ring clasp */}
             <rect x="14" y="23" width="4" height="2" fill={ribbonColors[0] || '#1e1b4b'} />
-            <rect x="15" y="24" width="2" height="1" fill="#18181b" />
+            <rect x="15" y="24" width="2" height="1" fill={INK} />
 
-            {/* Metallic Medal Badge Hanging at Chest */}
             <g id="pixel-pendant">
-              {/* Pendant Body */}
               <rect x="14" y="25" width="4" height="4" fill={medalColor.base} />
-              <rect x="14" y="25" width="1" height="1" fill={medalColor.highlight} /> {/* Metallic glint */}
+              <rect x="14" y="25" width="1" height="1" fill={medalColor.highlight} />
               <rect x="17" y="28" width="1" height="1" fill={medalColor.shadow} />
               <rect x="15" y="26" width="2" height="2" fill={medalColor.rim} />
               <rect x="15" y="26" width="1" height="1" fill={medalColor.text} />
 
-              {/* Medal 1px Dark Outline */}
-              <rect x="13" y="25" width="1" height="4" fill="#18181b" />
-              <rect x="18" y="25" width="1" height="4" fill="#18181b" />
-              <rect x="14" y="24" width="4" height="1" fill="#18181b" />
-              <rect x="14" y="29" width="4" height="1" fill="#18181b" />
+              {/* 1px dark outline */}
+              <rect x="13" y="25" width="1" height="4" fill={INK} />
+              <rect x="18" y="25" width="1" height="4" fill={INK} />
+              <rect x="14" y="24" width="4" height="1" fill={INK} />
+              <rect x="14" y="29" width="4" height="1" fill={INK} />
 
-              {/* Sparkle Animation Dot */}
               <g
                 style={{
                   transformOrigin: '14px 24px',
@@ -408,138 +606,193 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
           </g>
         )}
 
-        {/* LAYER 6: Head, Face, Hair & Beard */}
+        {/* LAYER 6: Head, face, hair & beard */}
         <g id="pixel-head">
-          {/* Base Face Skin */}
+          {/* Base face skin */}
           <rect x="9" y="8" width="14" height="10" fill={skin.base} />
           <rect x="10" y="18" width="12" height="1" fill={skin.base} />
+          {/* Face shape trims the jaw */}
+          {config.faceShape === 'chibi_oval' && (
+            <>
+              <rect x="9" y="16" width="1" height="3" fill={INK} />
+              <rect x="22" y="16" width="1" height="3" fill={INK} />
+            </>
+          )}
+          {config.faceShape === 'chibi_cute' && (
+            <>
+              <rect x="9" y="17" width="2" height="2" fill={INK} />
+              <rect x="21" y="17" width="2" height="2" fill={INK} />
+              <rect x="10" y="14" width="1" height="2" fill="#f43f5e" opacity="0.3" /> {/* Blush */}
+              <rect x="21" y="14" width="1" height="2" fill="#f43f5e" opacity="0.3" />
+            </>
+          )}
 
-          {/* Ears (with inner shadow & outline) */}
-          {/* Left Ear */}
+          {/* Ears */}
           <rect x="7" y="12" width="2" height="4" fill={skin.base} />
           <rect x="7" y="13" width="1" height="2" fill="#f43f5e" opacity="0.4" />
-          <rect x="6" y="12" width="1" height="4" fill="#18181b" />
-          <rect x="7" y="11" width="2" height="1" fill="#18181b" />
-          <rect x="7" y="16" width="2" height="1" fill="#18181b" />
+          <rect x="6" y="12" width="1" height="4" fill={INK} />
+          <rect x="7" y="11" width="2" height="1" fill={INK} />
+          <rect x="7" y="16" width="2" height="1" fill={INK} />
 
-          {/* Right Ear */}
           <rect x="23" y="12" width="2" height="4" fill={skin.base} />
           <rect x="24" y="13" width="1" height="2" fill="#f43f5e" opacity="0.4" />
-          <rect x="25" y="12" width="1" height="4" fill="#18181b" />
-          <rect x="23" y="11" width="2" height="1" fill="#18181b" />
-          <rect x="23" y="16" width="2" height="1" fill="#18181b" />
+          <rect x="25" y="12" width="1" height="4" fill={INK} />
+          <rect x="23" y="11" width="2" height="1" fill={INK} />
+          <rect x="23" y="16" width="2" height="1" fill={INK} />
 
-          {/* Hair on sides of face & sideburns */}
-          <rect x="8" y="11" width="2" height="4" fill={hair.base} />
-          <rect x="22" y="11" width="2" height="4" fill={hair.base} />
+          {/* Sideburns — skipped when shaved */}
+          {hairStyle !== 'bald' && (
+            <>
+              <rect x="8" y="11" width="2" height="4" fill={hair.base} />
+              <rect x="22" y="11" width="2" height="4" fill={hair.base} />
+            </>
+          )}
 
-          {/* Head 1px Dark Outline */}
-          <rect x="8" y="17" width="1" height="2" fill="#18181b" />
-          <rect x="23" y="17" width="1" height="2" fill="#18181b" />
-          <rect x="9" y="19" width="14" height="1" fill="#18181b" />
+          {/* Head outline */}
+          <rect x="8" y="17" width="1" height="2" fill={INK} />
+          <rect x="23" y="17" width="1" height="2" fill={INK} />
+          <rect x="9" y="19" width="14" height="1" fill={INK} />
 
-          {/* Eyes (Pixel Art Eyes) */}
-          {config.eyeStyle === 'determined' || !config.eyeStyle ? (
-            <g id="pixel-eyes-determined">
-              {/* Eyebrows */}
-              <rect x="10" y="10" width="4" height="1" fill="#18181b" />
-              <rect x="18" y="10" width="4" height="1" fill="#18181b" />
-              {/* Left Eye */}
-              <rect x="11" y="11" width="3" height="3" fill="#ffffff" />
-              <rect x="12" y="12" width="2" height="2" fill="#18181b" />
-              <rect x="12" y="11" width="1" height="1" fill="#ffffff" /> {/* Glint */}
-              {/* Right Eye */}
-              <rect x="18" y="11" width="3" height="3" fill="#ffffff" />
-              <rect x="18" y="12" width="2" height="2" fill="#18181b" />
-              <rect x="19" y="11" width="1" height="1" fill="#ffffff" />
-            </g>
-          ) : config.eyeStyle === 'happy' ? (
+          {/* Eyes */}
+          {eyesHidden ? null : eyeStyle === 'happy' ? (
             <g id="pixel-eyes-happy">
               {/* Cheerful curved eyes ^ ^ */}
-              <rect x="10" y="12" width="1" height="1" fill="#18181b" />
-              <rect x="11" y="11" width="2" height="1" fill="#18181b" />
-              <rect x="13" y="12" width="1" height="1" fill="#18181b" />
-              <rect x="18" y="12" width="1" height="1" fill="#18181b" />
-              <rect x="19" y="11" width="2" height="1" fill="#18181b" />
-              <rect x="21" y="12" width="1" height="1" fill="#18181b" />
+              <rect x="10" y="12" width="1" height="1" fill={INK} />
+              <rect x="11" y="11" width="2" height="1" fill={INK} />
+              <rect x="13" y="12" width="1" height="1" fill={INK} />
+              <rect x="18" y="12" width="1" height="1" fill={INK} />
+              <rect x="19" y="11" width="2" height="1" fill={INK} />
+              <rect x="21" y="12" width="1" height="1" fill={INK} />
             </g>
-          ) : config.eyeStyle === 'wink' ? (
+          ) : eyeStyle === 'wink' ? (
             <g id="pixel-eyes-wink">
-              {/* Left open eye, right wink */}
               <rect x="11" y="11" width="3" height="3" fill="#ffffff" />
-              <rect x="12" y="12" width="2" height="2" fill="#18181b" />
+              <rect x="12" y="12" width="2" height="2" fill={config.eyeColor || INK} />
               <rect x="12" y="11" width="1" height="1" fill="#ffffff" />
-              <rect x="18" y="12" width="4" height="1" fill="#18181b" />
+              <rect x="18" y="12" width="4" height="1" fill={INK} />
             </g>
-          ) : (
+          ) : eyeStyle === 'zen' ? (
+            <g id="pixel-eyes-zen">
+              {/* Both eyes closed, easy-run calm */}
+              <rect x="10" y="12" width="4" height="1" fill={INK} />
+              <rect x="18" y="12" width="4" height="1" fill={INK} />
+              <rect x="10" y="13" width="1" height="1" fill={INK} />
+              <rect x="21" y="13" width="1" height="1" fill={INK} />
+            </g>
+          ) : eyeStyle === 'focused' ? (
+            <g id="pixel-eyes-focused">
+              {/* Heavy brows over narrowed eyes */}
+              <rect x="10" y="10" width="4" height="1" fill={INK} />
+              <rect x="18" y="10" width="4" height="1" fill={INK} />
+              <rect x="11" y="11" width="1" height="1" fill={INK} />
+              <rect x="20" y="11" width="1" height="1" fill={INK} />
+              <rect x="11" y="12" width="3" height="2" fill="#ffffff" />
+              <rect x="12" y="12" width="2" height="2" fill={config.eyeColor || INK} />
+              <rect x="18" y="12" width="3" height="2" fill="#ffffff" />
+              <rect x="18" y="12" width="2" height="2" fill={config.eyeColor || INK} />
+            </g>
+          ) : eyeStyle === 'sparkle' ? (
             <g id="pixel-eyes-sparkle">
               <rect x="11" y="11" width="3" height="3" fill="#ffffff" />
-              <rect x="12" y="12" width="2" height="2" fill="#0f172a" />
+              <rect x="12" y="12" width="2" height="2" fill={config.eyeColor || '#0f172a'} />
               <rect x="11" y="11" width="1" height="1" fill="#ffffff" />
               <rect x="18" y="11" width="3" height="3" fill="#ffffff" />
-              <rect x="19" y="12" width="2" height="2" fill="#0f172a" />
+              <rect x="19" y="12" width="2" height="2" fill={config.eyeColor || '#0f172a'} />
               <rect x="18" y="11" width="1" height="1" fill="#ffffff" />
+              <g style={{ animation: 'pixelSparkle 1.6s steps(2, jump-none) infinite' }}>
+                <rect x="14" y="10" width="1" height="1" fill="#fef08a" />
+                <rect x="21" y="10" width="1" height="1" fill="#fef08a" />
+              </g>
+            </g>
+          ) : (
+            <g id="pixel-eyes-determined">
+              {/* Angled brows over open eyes */}
+              <rect x="10" y="10" width="4" height="1" fill={INK} />
+              <rect x="18" y="10" width="4" height="1" fill={INK} />
+              <rect x="11" y="11" width="3" height="3" fill="#ffffff" />
+              <rect x="12" y="12" width="2" height="2" fill={config.eyeColor || INK} />
+              <rect x="12" y="11" width="1" height="1" fill="#ffffff" /> {/* Glint */}
+              <rect x="18" y="11" width="3" height="3" fill="#ffffff" />
+              <rect x="18" y="12" width="2" height="2" fill={config.eyeColor || INK} />
+              <rect x="19" y="11" width="1" height="1" fill="#ffffff" />
             </g>
           )}
 
-          {/* Glasses / Spectacles (Matches reference screenshot with black pixel frame and glint!) */}
-          {hasGlasses && (
+          {/* Eyewear */}
+          {eyewear === 'glasses' && (
             <g id="pixel-glasses">
-              {/* Left frame box */}
-              <rect x="9" y="10" width="6" height="5" fill="none" stroke="#18181b" strokeWidth="1" />
-              <rect x="10" y="11" width="1" height="1" fill="#ffffff" opacity="0.8" /> {/* White glint */}
-              {/* Right frame box */}
-              <rect x="17" y="10" width="6" height="5" fill="none" stroke="#18181b" strokeWidth="1" />
+              <rect x="9" y="10" width="6" height="5" fill="none" stroke={lens.base} strokeWidth="1" />
+              <rect x="10" y="11" width="1" height="1" fill="#ffffff" opacity="0.8" /> {/* Glint */}
+              <rect x="17" y="10" width="6" height="5" fill="none" stroke={lens.base} strokeWidth="1" />
               <rect x="18" y="11" width="1" height="1" fill="#ffffff" opacity="0.8" />
-              {/* Center Bridge */}
-              <rect x="15" y="12" width="2" height="1" fill="#18181b" />
-              {/* Temple stems extending to ears */}
-              <rect x="8" y="12" width="1" height="1" fill="#18181b" />
-              <rect x="23" y="12" width="1" height="1" fill="#18181b" />
+              <rect x="15" y="12" width="2" height="1" fill={lens.base} /> {/* Bridge */}
+              <rect x="8" y="12" width="1" height="1" fill={lens.base} /> {/* Temple stems */}
+              <rect x="23" y="12" width="1" height="1" fill={lens.base} />
             </g>
           )}
 
-          {/* Sunglasses (if selected) */}
-          {hasSunglasses && (
+          {drawShades && (
             <g id="pixel-sunglasses">
-              <rect x="8" y="10" width="16" height="4" fill="#0f172a" />
-              <rect x="9" y="11" width="5" height="2" fill="#f97316" />
-              <rect x="18" y="11" width="5" height="2" fill="#f97316" />
+              <rect x="8" y="10" width="16" height="4" fill={INK} />
+              <rect x="9" y="11" width="5" height="2" fill={lens.base} />
+              <rect x="18" y="11" width="5" height="2" fill={lens.base} />
               <rect x="10" y="11" width="2" height="1" fill="#ffffff" opacity="0.85" />
               <rect x="19" y="11" width="2" height="1" fill="#ffffff" opacity="0.85" />
             </g>
           )}
 
-          {/* Facial Hair / Beard (Matches reference screenshot with full trimmed beard & mustache!) */}
+          {eyewear === 'retro_aviators' && (
+            <g id="pixel-aviators">
+              {/* Teardrop lenses in a metal frame */}
+              <rect x="9" y="10" width="6" height="4" fill={lens.base} />
+              <rect x="17" y="10" width="6" height="4" fill={lens.base} />
+              <rect x="10" y="14" width="4" height="1" fill={lens.base} />
+              <rect x="18" y="14" width="4" height="1" fill={lens.base} />
+              <rect x="9" y="10" width="6" height="1" fill={lens.light} />
+              <rect x="17" y="10" width="6" height="1" fill={lens.light} />
+              <rect x="10" y="11" width="1" height="1" fill="#ffffff" opacity="0.8" />
+              <rect x="15" y="11" width="2" height="1" fill={lens.light} />
+            </g>
+          )}
+
+          {eyewear === 'visor' && (
+            <g id="pixel-eye-shield">
+              {/* Single wraparound shield */}
+              <rect x="8" y="10" width="16" height="4" fill={lens.base} />
+              <rect x="8" y="10" width="16" height="1" fill={lens.light} />
+              <rect x="9" y="12" width="4" height="1" fill="#ffffff" opacity="0.5" />
+              <rect x="7" y="11" width="1" height="2" fill={INK} />
+              <rect x="24" y="11" width="1" height="2" fill={INK} />
+            </g>
+          )}
+
+          {/* Facial hair */}
           {hasBeard && (
             <g id="pixel-beard">
-              {/* Mustache */}
-              <rect x="12" y="14" width="8" height="2" fill={beardColor.base} />
-              <rect x="12" y="14" width="1" height="2" fill="#18181b" />
-              <rect x="19" y="14" width="1" height="2" fill="#18181b" />
-              {/* Mouth line inside beard */}
-              <rect x="14" y="15" width="4" height="1" fill={beardColor.shadow} />
-              {/* Chin Beard & Goatee */}
-              <rect x="10" y="16" width="12" height="3" fill={beardColor.base} />
+              {/* Jaw line, tapering in towards the chin so the face keeps its shape */}
+              {facialHair === 'beard' && (
+                <>
+                  <rect x="10" y="14" width="2" height="4" fill={beardColor.base} />
+                  <rect x="20" y="14" width="2" height="4" fill={beardColor.base} />
+                </>
+              )}
               <rect x="11" y="17" width="10" height="2" fill={beardColor.base} />
-              <rect x="10" y="18" width="12" height="1" fill={beardColor.shadow} />
-              {/* Beard outline */}
-              <rect x="9" y="16" width="1" height="3" fill="#18181b" />
-              <rect x="22" y="16" width="1" height="3" fill="#18181b" />
-              <rect x="10" y="19" width="12" height="1" fill="#18181b" />
+              <rect x="12" y="19" width="8" height="1" fill={beardColor.shadow} />
+              <rect x="11" y="18" width="10" height="1" fill={beardColor.shadow} />
+              <rect x="10" y="19" width="12" height="1" fill={INK} />
             </g>
           )}
 
-          {hasMustache && !hasBeard && (
+          {hasMustache && (
             <g id="pixel-mustache">
-              <rect x="12" y="14" width="8" height="2" fill={beardColor.base} />
+              <rect x="12" y="14" width="8" height="1" fill={beardColor.base} />
               <rect x="13" y="15" width="6" height="1" fill={beardColor.shadow} />
-              <rect x="11" y="14" width="1" height="2" fill="#18181b" />
-              <rect x="20" y="14" width="1" height="2" fill="#18181b" />
+              <rect x="11" y="14" width="1" height="1" fill={INK} />
+              <rect x="20" y="14" width="1" height="1" fill={INK} />
             </g>
           )}
 
-          {hasStubble && !hasBeard && (
+          {hasStubble && (
             <g id="pixel-stubble" fill="#475569">
               <rect x="11" y="16" width="1" height="1" />
               <rect x="13" y="17" width="1" height="1" />
@@ -551,101 +804,232 @@ export const ChibiAvatar: React.FC<ChibiAvatarProps> = ({
             </g>
           )}
 
-          {/* Simple mouth if no beard */}
-          {!hasBeard && !hasMustache && (
-            <rect x="14" y="15" width="4" height="1" fill="#991b1b" />
+          {/* Mouth — a full beard is the only thing that swallows it */}
+          {facialHair !== 'beard' && (
+            eyeStyle === 'happy' || eyeStyle === 'sparkle' ? (
+              <>
+                <rect x="14" y="16" width="4" height="1" fill="#7f1d1d" />
+                <rect x="15" y="17" width="2" height="1" fill="#7f1d1d" />
+              </>
+            ) : (
+              <rect x="14" y="16" width="4" height="1" fill="#991b1b" />
+            )
           )}
 
-          {/* Hairstyle without hat */}
-          {!hasCap && !hasVisor && !hasHeadband && !hasCrown && (
+          {/* Hair — drawn under any headgear that leaves the crown visible */}
+          {!coversHair && hairStyle !== 'bald' && (
             <g id="pixel-hair-full">
-              {config.hairStyle === 'spiky' ? (
+              {hairStyle === 'spiky' ? (
                 <g id="hair-spiky">
                   <rect x="9" y="5" width="14" height="4" fill={hair.base} />
                   <rect x="10" y="3" width="3" height="3" fill={hair.base} />
                   <rect x="14" y="2" width="4" height="4" fill={hair.base} />
                   <rect x="19" y="3" width="3" height="3" fill={hair.base} />
                   <rect x="9" y="5" width="14" height="1" fill={hair.light} />
-                  <rect x="8" y="5" width="1" height="5" fill="#18181b" />
-                  <rect x="23" y="5" width="1" height="5" fill="#18181b" />
-                  <rect x="13" y="1" width="6" height="1" fill="#18181b" />
+                  <rect x="8" y="5" width="1" height="5" fill={INK} />
+                  <rect x="23" y="5" width="1" height="5" fill={INK} />
+                  <rect x="13" y="1" width="6" height="1" fill={INK} />
                 </g>
-              ) : config.hairStyle === 'ponytail' ? (
+              ) : hairStyle === 'ponytail' ? (
                 <g id="hair-ponytail">
                   <rect x="9" y="4" width="14" height="5" fill={hair.base} />
+                  <rect x="10" y="4" width="12" height="1" fill={hair.light} />
                   <rect x="23" y="6" width="4" height="7" fill={hair.base} />
                   <rect x="23" y="5" width="2" height="2" fill="#ef4444" /> {/* Hair tie */}
-                  <rect x="27" y="6" width="1" height="7" fill="#18181b" />
+                  <rect x="27" y="6" width="1" height="7" fill={INK} />
+                  <rect x="8" y="4" width="1" height="6" fill={INK} />
+                  <rect x="9" y="3" width="14" height="1" fill={INK} />
                 </g>
-              ) : config.hairStyle === 'afro' ? (
+              ) : hairStyle === 'afro' ? (
                 <g id="hair-afro">
                   <rect x="6" y="2" width="20" height="8" fill={hair.base} />
                   <rect x="5" y="4" width="22" height="6" fill={hair.base} />
                   <rect x="7" y="3" width="18" height="1" fill={hair.light} />
-                  <rect x="5" y="2" width="22" height="1" fill="#18181b" />
-                  <rect x="4" y="4" width="1" height="8" fill="#18181b" />
-                  <rect x="27" y="4" width="1" height="8" fill="#18181b" />
+                  <rect x="5" y="2" width="22" height="1" fill={INK} />
+                  <rect x="4" y="4" width="1" height="8" fill={INK} />
+                  <rect x="27" y="4" width="1" height="8" fill={INK} />
+                </g>
+              ) : hairStyle === 'bob' ? (
+                <g id="hair-bob">
+                  {/* Blunt fringe with chin-length curtains */}
+                  <rect x="8" y="4" width="16" height="6" fill={hair.base} />
+                  <rect x="9" y="4" width="14" height="1" fill={hair.light} />
+                  <rect x="7" y="8" width="2" height="9" fill={hair.base} />
+                  <rect x="23" y="8" width="2" height="9" fill={hair.base} />
+                  <rect x="6" y="8" width="1" height="9" fill={INK} />
+                  <rect x="25" y="8" width="1" height="9" fill={INK} />
+                  <rect x="8" y="3" width="16" height="1" fill={INK} />
+                  <rect x="7" y="17" width="2" height="1" fill={INK} />
+                  <rect x="23" y="17" width="2" height="1" fill={INK} />
+                </g>
+              ) : hairStyle === 'flowing' ? (
+                <g id="hair-flowing">
+                  {/* Long hair streaming back past the shoulders */}
+                  <rect x="8" y="3" width="16" height="6" fill={hair.base} />
+                  <rect x="9" y="3" width="14" height="1" fill={hair.light} />
+                  <rect x="24" y="6" width="3" height="14" fill={hair.base} />
+                  <rect x="5" y="6" width="2" height="10" fill={hair.base} />
+                  <rect x="8" y="2" width="16" height="1" fill={INK} />
+                  <rect x="27" y="6" width="1" height="14" fill={INK} />
+                  <rect x="4" y="6" width="1" height="10" fill={INK} />
+                </g>
+              ) : hairStyle === 'curly_bun' ? (
+                <g id="hair-curly-bun">
+                  <rect x="9" y="4" width="14" height="5" fill={hair.base} />
+                  <rect x="10" y="4" width="12" height="1" fill={hair.light} />
+                  {/* Bun coiled on top */}
+                  <rect x="13" y="0" width="6" height="4" fill={hair.base} />
+                  <rect x="14" y="0" width="4" height="1" fill={hair.light} />
+                  <rect x="12" y="1" width="1" height="3" fill={hair.shadow} />
+                  <rect x="19" y="1" width="1" height="3" fill={hair.shadow} />
+                  <rect x="8" y="4" width="1" height="6" fill={INK} />
+                  <rect x="23" y="4" width="1" height="6" fill={INK} />
+                </g>
+              ) : hairStyle === 'headband_curls' ? (
+                <g id="hair-headband-curls">
+                  {/* Curls above and below a fabric band */}
+                  <rect x="8" y="3" width="16" height="4" fill={hair.base} />
+                  <rect x="9" y="2" width="4" height="2" fill={hair.base} />
+                  <rect x="14" y="1" width="4" height="2" fill={hair.base} />
+                  <rect x="19" y="2" width="4" height="2" fill={hair.base} />
+                  <rect x="8" y="7" width="16" height="2" fill={config.accessoryColor || '#f8fafc'} />
+                  <rect x="9" y="7" width="14" height="1" fill="#ffffff" opacity="0.5" />
+                  <rect x="8" y="9" width="2" height="4" fill={hair.base} />
+                  <rect x="22" y="9" width="2" height="4" fill={hair.base} />
+                  <rect x="8" y="6" width="16" height="1" fill={INK} />
+                </g>
+              ) : hairStyle === 'fade' ? (
+                <g id="hair-fade">
+                  {/* Volume up top, shaved down the sides */}
+                  <rect x="9" y="3" width="14" height="4" fill={hair.base} />
+                  <rect x="10" y="3" width="12" height="1" fill={hair.light} />
+                  <rect x="9" y="7" width="14" height="1" fill={hair.shadow} />
+                  <rect x="8" y="8" width="2" height="3" fill={hair.shadow} opacity="0.55" />
+                  <rect x="22" y="8" width="2" height="3" fill={hair.shadow} opacity="0.55" />
+                  <rect x="8" y="3" width="1" height="5" fill={INK} />
+                  <rect x="23" y="3" width="1" height="5" fill={INK} />
+                  <rect x="9" y="2" width="14" height="1" fill={INK} />
+                </g>
+              ) : hairStyle === 'crew_cut' ? (
+                <g id="hair-crew-cut">
+                  <rect x="9" y="5" width="14" height="4" fill={hair.base} />
+                  <rect x="10" y="5" width="12" height="1" fill={hair.light} />
+                  <rect x="8" y="5" width="1" height="5" fill={INK} />
+                  <rect x="23" y="5" width="1" height="5" fill={INK} />
+                  <rect x="9" y="4" width="14" height="1" fill={INK} />
                 </g>
               ) : (
-                /* Classic Crop / Crew Cut */
+                /* Classic runner crop */
                 <g id="hair-crop">
                   <rect x="9" y="4" width="14" height="5" fill={hair.base} />
                   <rect x="10" y="4" width="12" height="1" fill={hair.light} />
-                  <rect x="8" y="4" width="1" height="6" fill="#18181b" />
-                  <rect x="23" y="4" width="1" height="6" fill="#18181b" />
-                  <rect x="9" y="3" width="14" height="1" fill="#18181b" />
+                  <rect x="8" y="4" width="1" height="6" fill={INK} />
+                  <rect x="23" y="4" width="1" height="6" fill={INK} />
+                  <rect x="9" y="3" width="14" height="1" fill={INK} />
                 </g>
               )}
             </g>
           )}
 
-          {/* LAYER 7: Running Cap & Headgear (Matches screenshot with purple curved visor!) */}
-          {hasCap && (
+          {/* LAYER 7: Headgear */}
+          {accessory === 'cap' && (
             <g id="pixel-running-cap">
-              {/* Cap Crown / Dome */}
-              <rect x="9" y="4" width="14" height="6" fill={cap.base} />
-              <rect x="10" y="3" width="12" height="2" fill={cap.base} />
-              <rect x="11" y="4" width="10" height="1" fill={cap.light} /> {/* Crown highlight */}
-              {/* Center top button */}
-              <rect x="15" y="2" width="2" height="1" fill={cap.dark} />
+              {/* Crown */}
+              <rect x="9" y="3" width="14" height="6" fill={cap.base} />
+              <rect x="10" y="2" width="12" height="2" fill={cap.base} />
+              <rect x="11" y="3" width="10" height="1" fill={cap.light} />
+              <rect x="15" y="1" width="2" height="1" fill={cap.dark} /> {/* Top button */}
 
-              {/* Curved Visor / Brim sticking out forward */}
-              <rect x="7" y="9" width="18" height="2" fill={cap.base} />
-              <rect x="8" y="9" width="16" height="1" fill={cap.light} />
-              <rect x="8" y="10" width="16" height="1" fill={cap.dark} />
+              {/* Curved brim — darker than the crown so the two planes separate.
+                  It sits above the brow row so the eyes stay readable. */}
+              <rect x="7" y="8" width="18" height="2" fill={cap.shadow} />
+              <rect x="8" y="8" width="16" height="1" fill={cap.base} />
+              <rect x="8" y="9" width="16" height="1" fill={cap.dark} />
 
-              {/* Shadow cast by visor onto face */}
-              <rect x="9" y="10" width="14" height="1" fill="#000000" opacity="0.35" />
-
-              {/* Cap 1px Dark Outline */}
-              <rect x="10" y="2" width="12" height="1" fill="#18181b" />
-              <rect x="8" y="4" width="1" height="5" fill="#18181b" />
-              <rect x="23" y="4" width="1" height="5" fill="#18181b" />
-              <rect x="6" y="9" width="1" height="2" fill="#18181b" />
-              <rect x="25" y="9" width="1" height="2" fill="#18181b" />
-              <rect x="7" y="11" width="18" height="1" fill="#18181b" />
+              {/* Outline */}
+              <rect x="10" y="1" width="12" height="1" fill={INK} />
+              <rect x="8" y="3" width="1" height="5" fill={INK} />
+              <rect x="23" y="3" width="1" height="5" fill={INK} />
+              <rect x="6" y="8" width="1" height="2" fill={INK} />
+              <rect x="25" y="8" width="1" height="2" fill={INK} />
+              <rect x="7" y="10" width="18" height="1" fill={INK} />
             </g>
           )}
 
-          {hasVisor && (
+          {accessory === 'backward_cap' && (
+            <g id="pixel-backward-cap">
+              <rect x="9" y="3" width="14" height="6" fill={cap.base} />
+              <rect x="10" y="2" width="12" height="2" fill={cap.base} />
+              <rect x="11" y="3" width="10" height="1" fill={cap.light} />
+              {/* Brim pointing back, snap strap over the forehead */}
+              <rect x="23" y="5" width="4" height="2" fill={cap.base} />
+              <rect x="23" y="5" width="4" height="1" fill={cap.light} />
+              <rect x="27" y="5" width="1" height="2" fill={INK} />
+              <rect x="10" y="8" width="12" height="1" fill={cap.dark} />
+              <rect x="13" y="8" width="6" height="1" fill="#f8fafc" opacity="0.7" />
+              <rect x="10" y="1" width="12" height="1" fill={INK} />
+              <rect x="8" y="3" width="1" height="6" fill={INK} />
+              <rect x="23" y="3" width="1" height="2" fill={INK} />
+              <rect x="9" y="9" width="14" height="1" fill={INK} />
+            </g>
+          )}
+
+          {accessory === 'beanie' && (
+            <g id="pixel-beanie">
+              <rect x="8" y="3" width="16" height="6" fill={cap.base} />
+              <rect x="9" y="3" width="14" height="1" fill={cap.light} />
+              {/* Folded brim */}
+              <rect x="8" y="7" width="16" height="2" fill={cap.shadow} />
+              {/* Bobble */}
+              <rect x="14" y="0" width="4" height="3" fill={cap.light} />
+              <rect x="8" y="2" width="16" height="1" fill={INK} />
+              <rect x="7" y="3" width="1" height="6" fill={INK} />
+              <rect x="24" y="3" width="1" height="6" fill={INK} />
+              <rect x="8" y="9" width="16" height="1" fill={INK} />
+            </g>
+          )}
+
+          {accessory === 'visor' && (
             <g id="pixel-visor">
               <rect x="8" y="7" width="16" height="2" fill={cap.base} />
               <rect x="6" y="9" width="20" height="2" fill={cap.base} />
               <rect x="7" y="9" width="18" height="1" fill={cap.light} />
-              <rect x="6" y="11" width="20" height="1" fill="#18181b" />
+              <rect x="6" y="11" width="20" height="1" fill={INK} />
+              <rect x="8" y="6" width="16" height="1" fill={INK} />
             </g>
           )}
 
-          {hasHeadband && (
+          {accessory === 'headband' && (
             <g id="pixel-headband">
               <rect x="8" y="7" width="16" height="3" fill={config.accessoryColor || '#38bdf8'} />
               <rect x="9" y="7" width="14" height="1" fill="#ffffff" opacity="0.6" />
-              <rect x="8" y="6" width="16" height="1" fill="#18181b" />
-              <rect x="8" y="10" width="16" height="1" fill="#18181b" />
+              <rect x="8" y="6" width="16" height="1" fill={INK} />
+              <rect x="8" y="10" width="16" height="1" fill={INK} />
             </g>
           )}
 
-          {hasCrown && (
+          {accessory === 'headphones' && (
+            <g id="pixel-headphones">
+              {/* Band arcing over the crown */}
+              <rect x="9" y="2" width="14" height="2" fill={cap.dark} />
+              <rect x="10" y="1" width="12" height="1" fill={cap.base} />
+              <rect x="7" y="3" width="2" height="3" fill={cap.dark} />
+              <rect x="23" y="3" width="2" height="3" fill={cap.dark} />
+              {/* Ear cups with an LED dot */}
+              <rect x="6" y="11" width="3" height="5" fill={cap.base} />
+              <rect x="23" y="11" width="3" height="5" fill={cap.base} />
+              <rect x="6" y="11" width="3" height="1" fill={cap.light} />
+              <rect x="23" y="11" width="3" height="1" fill={cap.light} />
+              <rect x="7" y="13" width="1" height="1" fill="#22c55e" />
+              <rect x="24" y="13" width="1" height="1" fill="#22c55e" />
+              <rect x="5" y="11" width="1" height="5" fill={INK} />
+              <rect x="26" y="11" width="1" height="5" fill={INK} />
+              <rect x="6" y="16" width="3" height="1" fill={INK} />
+              <rect x="23" y="16" width="3" height="1" fill={INK} />
+            </g>
+          )}
+
+          {accessory === 'halo_crown' && (
             <g id="pixel-halo-crown">
               <rect x="10" y="0" width="12" height="2" fill="#facc15" />
               <rect x="9" y="1" width="14" height="1" fill="#fef08a" />

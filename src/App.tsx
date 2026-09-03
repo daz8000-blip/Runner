@@ -8,9 +8,6 @@ import {
   ChibiAvatarConfig,
   RaceMedal,
   RunActivity,
-  MilestoneReward,
-  TrophyRoomTheme,
-  TrophyRoomDecorItem,
 } from './types';
 import {
   DEFAULT_AVATAR_CONFIG,
@@ -28,52 +25,48 @@ import { PerformanceAnalysis } from './components/PerformanceAnalysis';
 import { RaceCountdownWidget } from './components/RaceCountdownWidget';
 import { sound } from './utils/audio';
 import {
-  Award,
-  User,
-  PlusCircle,
   Activity,
-  Volume2,
-  VolumeX,
+  Award,
+  Download,
+  Flame,
+  PlusCircle,
   Sparkles,
   Trophy,
-  Flame,
-  Layers,
-  Zap,
-  Download,
+  User,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
+type TabId = 'trophy' | 'avatar' | 'convert' | 'tracker' | 'coach';
+
+const NAV_ITEMS: { id: TabId; label: string; short: string; icon: React.ElementType; tone: number }[] = [
+  { id: 'trophy', label: 'Trophy Room', short: 'Trophies', icon: Trophy, tone: 600 },
+  { id: 'avatar', label: 'Chibi Avatar', short: 'Avatar', icon: User, tone: 650 },
+  { id: 'convert', label: 'Convert Medal', short: 'Convert', icon: PlusCircle, tone: 700 },
+  { id: 'tracker', label: 'Run Tracker', short: 'Runs', icon: Activity, tone: 750 },
+  { id: 'coach', label: 'AI Coach', short: 'Coach', icon: Sparkles, tone: 800 },
+];
+
+/** Read a persisted value, falling back to a default when storage is unusable. */
+function loadStored<T>(key: string, fallback: T): T {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function App() {
-  // Navigation
-  const [activeTab, setActiveTab] = useState<'trophy' | 'avatar' | 'convert' | 'tracker' | 'coach'>('trophy');
+  const [activeTab, setActiveTab] = useState<TabId>('trophy');
 
-  // Persistence State
-  const [avatar, setAvatar] = useState<ChibiAvatarConfig>(() => {
-    try {
-      const saved = localStorage.getItem('runner_mate_avatar');
-      return saved ? JSON.parse(saved) : DEFAULT_AVATAR_CONFIG;
-    } catch {
-      return DEFAULT_AVATAR_CONFIG;
-    }
-  });
-
-  const [medals, setMedals] = useState<RaceMedal[]>(() => {
-    try {
-      const saved = localStorage.getItem('runner_mate_medals');
-      return saved ? JSON.parse(saved) : INITIAL_MEDALS;
-    } catch {
-      return INITIAL_MEDALS;
-    }
-  });
-
-  const [activities, setActivities] = useState<RunActivity[]>(() => {
-    try {
-      const saved = localStorage.getItem('runner_mate_activities');
-      return saved ? JSON.parse(saved) : INITIAL_ACTIVITIES;
-    } catch {
-      return INITIAL_ACTIVITIES;
-    }
-  });
-
+  const [avatar, setAvatar] = useState<ChibiAvatarConfig>(() =>
+    loadStored('runner_mate_avatar', DEFAULT_AVATAR_CONFIG),
+  );
+  const [medals, setMedals] = useState<RaceMedal[]>(() => loadStored('runner_mate_medals', INITIAL_MEDALS));
+  const [activities, setActivities] = useState<RunActivity[]>(() =>
+    loadStored('runner_mate_activities', INITIAL_ACTIVITIES),
+  );
   const [activeThemeId, setActiveThemeId] = useState<string>(() => {
     try {
       return localStorage.getItem('runner_mate_theme') || 'timber_pegboard';
@@ -122,12 +115,16 @@ export default function App() {
     activities.reduce((acc, act) => acc + act.distanceKm, 0) +
     medals.reduce((acc, med) => acc + med.distanceKm, 0);
 
-  // Sound toggle
   const toggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
     sound.setMuted(!next);
     if (next) sound.playBleep(880);
+  };
+
+  const goToTab = (tab: TabId, tone: number) => {
+    sound.playBleep(tone);
+    setActiveTab(tab);
   };
 
   // Medal actions
@@ -160,128 +157,98 @@ export default function App() {
   const activeEquippedMedal = medals.find((m) => m.id === avatar.activeMedalId) || null;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col font-sans antialiased selection:bg-amber-500 selection:text-neutral-950">
+    <div className="flex min-h-screen flex-col font-sans text-neutral-100 antialiased">
       {/* ================= TOP NAVIGATION BAR ================= */}
-      <header className="sticky top-0 z-40 bg-neutral-950/85 backdrop-blur-md border-b border-neutral-800 px-4 md:px-8 py-3.5 flex items-center justify-between">
-        {/* Brand Logo & Tagline */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-amber-500 flex items-center justify-center text-neutral-950 font-black shadow-lg shadow-amber-500/25 text-lg">
-            🏃
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-pixel text-sm md:text-base font-black tracking-wide text-neutral-100">
-                RUNNER MATE
-              </h1>
-              <span className="bg-amber-500/20 border border-amber-500/40 text-amber-400 font-mono-runner text-[10px] font-bold px-2 py-0.5 rounded-full hidden sm:inline-block">
-                32-BIT VIRTUAL TROPHY ROOM
+      <header className="sticky top-0 z-40 border-b border-neutral-800/80 bg-neutral-950/80 backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 md:px-8">
+          {/* Brand */}
+          <a href="#main" className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-lg shadow-lg shadow-amber-500/25">
+              🏃
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-2">
+                <span className="whitespace-nowrap font-pixel text-sm tracking-wide text-neutral-50 md:text-base">
+                  RUNNER MATE
+                </span>
+                <span className="hidden whitespace-nowrap rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono-runner text-[10px] font-bold text-amber-400 2xl:inline-block">
+                  32-BIT TROPHY ROOM
+                </span>
               </span>
-            </div>
-            <p className="text-[11px] text-neutral-400 hidden sm:block">
-              Turn your real-world race medals into pixel art for your chibi runner
-            </p>
-          </div>
-        </div>
-
-        {/* Center Nav Navigation Tabs */}
-        <nav className="flex items-center bg-neutral-900/90 border border-neutral-800 p-1 rounded-2xl shadow-inner">
-          <button
-            type="button"
-            onClick={() => { sound.playBleep(600); setActiveTab('trophy'); }}
-            className={`flex items-center gap-2 py-2 px-3.5 md:px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'trophy'
-                ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Trophy className="w-4 h-4" />
-            <span className="hidden md:inline">Trophy Room</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { sound.playBleep(650); setActiveTab('avatar'); }}
-            className={`flex items-center gap-2 py-2 px-3.5 md:px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'avatar'
-                ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <User className="w-4 h-4" />
-            <span className="hidden md:inline">Chibi Avatar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { sound.playBleep(700); setActiveTab('convert'); }}
-            className={`flex items-center gap-2 py-2 px-3.5 md:px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'convert'
-                ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span className="hidden md:inline">Convert Medal</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { sound.playBleep(750); setActiveTab('tracker'); }}
-            className={`flex items-center gap-2 py-2 px-3.5 md:px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'tracker'
-                ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            <span className="hidden md:inline">Run Tracker</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { sound.playBleep(800); setActiveTab('coach'); }}
-            className={`flex items-center gap-2 py-2 px-3.5 md:px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === 'coach'
-                ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="hidden md:inline">AI Coach</span>
-          </button>
-        </nav>
-
-        {/* Right Metric Counter & Sound Toggle */}
-        <div className="flex items-center gap-2.5">
-          <div className="hidden lg:flex items-center gap-2 bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-xl text-xs font-mono-runner text-amber-400">
-            <Flame className="w-3.5 h-3.5 text-amber-400" />
-            <span>{totalDistanceKm.toFixed(1)} km total</span>
-          </div>
-
-          {/* Direct Code Archive Download */}
-          <a
-            href="/chibi-runner-source.zip"
-            download="chibi-runner-source.zip"
-            title="Download full application source code (.zip)"
-            className="flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all"
-          >
-            <Download className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">ZIP Code</span>
+              <span className="hidden truncate text-[11px] text-neutral-400 sm:block md:hidden 2xl:block">
+                Turn real race medals into pixel art for your chibi runner
+              </span>
+            </span>
           </a>
 
-          <button
-            type="button"
-            onClick={toggleSound}
-            title={soundEnabled ? 'Mute 8-bit sound effects' : 'Enable 8-bit sound effects'}
-            className="w-9 h-9 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-300 flex items-center justify-center transition-colors cursor-pointer"
+          {/* Primary navigation — hidden on small screens in favour of the bottom bar */}
+          <nav
+            aria-label="Primary"
+            className="hidden items-center gap-1 rounded-2xl border border-neutral-800 bg-neutral-900/80 p-1 shadow-inner md:flex"
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4 text-amber-400" /> : <VolumeX className="w-4 h-4 text-neutral-500" />}
-          </button>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => goToTab(item.id, item.tone)}
+                  className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors lg:px-4 ${
+                    isActive
+                      ? 'bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/20'
+                      : 'text-neutral-400 hover:bg-neutral-800/80 hover:text-neutral-100'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span className="hidden lg:inline">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Utilities */}
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-1.5 font-mono-runner text-xs text-amber-400 xl:flex">
+              <Flame className="h-3.5 w-3.5" />
+              <span>{totalDistanceKm.toFixed(1)} km</span>
+            </div>
+
+            <div className="hidden items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-1.5 font-mono-runner text-xs text-neutral-300 xl:flex">
+              <Award className="h-3.5 w-3.5 text-amber-400" />
+              <span>{medals.length} medals</span>
+            </div>
+
+            <a
+              href="/chibi-runner-source.zip"
+              download="chibi-runner-source.zip"
+              title="Download the full application source code (.zip)"
+              className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 transition-colors hover:bg-amber-500/20"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Source</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? 'Mute 8-bit sound effects' : 'Enable 8-bit sound effects'}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900 text-neutral-300 transition-colors hover:bg-neutral-800"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-amber-400" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-neutral-500" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* ================= MAIN CONTENT VIEWPORT ================= */}
-      <main className="flex-1 p-4 md:p-8 flex flex-col items-center">
+      <main id="main" className="flex flex-1 flex-col items-center px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-8">
         {activeTab === 'trophy' && (
           <div className="w-full max-w-6xl space-y-6">
             <RaceCountdownWidget />
@@ -312,10 +279,7 @@ export default function App() {
         )}
 
         {activeTab === 'convert' && (
-          <MedalConverter
-            onSaveMedal={handleSaveNewMedal}
-            onCancel={() => setActiveTab('trophy')}
-          />
+          <MedalConverter onSaveMedal={handleSaveNewMedal} onCancel={() => setActiveTab('trophy')} />
         )}
 
         {activeTab === 'tracker' && (
@@ -342,6 +306,44 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* ================= FOOTER ================= */}
+      <footer className="hidden border-t border-neutral-800/80 px-4 py-6 md:block md:px-8">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 text-[11px] text-neutral-500">
+          <span>
+            Runner Mate — {totalDistanceKm.toFixed(1)} km logged across {activities.length} activities and{' '}
+            {medals.length} medals.
+          </span>
+          <span className="font-mono-runner">Everything is stored locally in this browser.</span>
+        </div>
+      </footer>
+
+      {/* ================= MOBILE BOTTOM NAVIGATION ================= */}
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-800 bg-neutral-950/95 backdrop-blur-xl md:hidden"
+      >
+        <div className="flex items-stretch justify-around px-1 pb-[env(safe-area-inset-bottom)]">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => goToTab(item.id, item.tone)}
+                className={`flex flex-1 cursor-pointer flex-col items-center gap-0.5 py-2.5 text-[10px] font-semibold transition-colors ${
+                  isActive ? 'text-amber-400' : 'text-neutral-500'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {item.short}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

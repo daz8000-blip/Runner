@@ -1,8 +1,58 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------ theme */
+/* One place for the elevation, radius and colour accents the UI leans on, so
+   panels across the app read as the same surface rather than ten near-misses. */
+@theme {
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -12px rgb(0 0 0 / 0.8);
+  --shadow-raised: 0 18px 40px -18px rgb(0 0 0 / 0.9);
+  --color-brand: #f59e0b;
+  --color-brand-soft: rgb(245 158 11 / 0.12);
+}
+
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    /* A faint warm glow behind the page stops the flat near-black from
+       looking like an unstyled document. */
+    background-color: #0a0a0a;
+    background-image:
+      radial-gradient(60rem 40rem at 15% -10%, rgb(245 158 11 / 0.07), transparent 60%),
+      radial-gradient(50rem 35rem at 100% 0%, rgb(130 51 184 / 0.08), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  /* One consistent focus treatment for everything keyboard-reachable. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
+  ::selection {
+    background: var(--color-brand);
+    color: #0a0a0a;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -11,7 +61,7 @@
 }
 
 .font-mono-runner {
-  font-family: 'Space Mono', monospace;
+  font-family: 'Space Mono', ui-monospace, monospace;
 }
 
 .pixelated {
@@ -21,10 +71,20 @@
   image-rendering: crisp-edges;
 }
 
+/* Hide a scrollbar on horizontally scrolling tab strips without losing the scroll. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -55,13 +115,9 @@
 
 .bg-scanlines {
   background: linear-gradient(
-    rgba(18, 16, 16, 0) 50%, 
-    rgba(0, 0, 0, 0.25) 50%
-  ), linear-gradient(
-    90deg,
-    rgba(255, 0, 0, 0.03),
-    rgba(0, 255, 0, 0.01),
-    rgba(0, 0, 255, 0.03)
-  );
+      rgba(18, 16, 16, 0) 50%,
+      rgba(0, 0, 0, 0.25) 50%
+    ),
+    linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
   background-size: 100% 3px, 6px 100%;
 }
